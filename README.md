@@ -56,3 +56,18 @@ cargo build --release
 ## License
 
 BSD-3-Clause — chosen to match the Chromium lineage: the permissive license Chromium itself uses, maximizing reuse of this core.
+
+## v0.2.0 — working text browser (tested live 2026-12-29)
+
+Standing on the shoulders of giants: reqwest+system TLS, scraper/html5ever DOM, Boa JS. Our code owns URL policy,
+extraction, links, history and the shell.
+
+    chromium-core-rust browse https://example.com   # real fetch, title, text, numbered links, inline scripts
+    chromium-core-rust js 'console.log(6*7)'
+
+Verified live: `browse https://example.com` and an Arabic Wikipedia page
+(Rust), unit tests green. Honest limits: no CSS layout, images, window,
+cookies, or DOM API for page scripts yet — not a full Firefox/Chromium.
+
+Download: https://github.com/owlsfiles-ai/chromium-core-rust/releases/download/v0.2.0/chromium-core-rust-linux-x86_64.tar.gz
+Licence: BSD-3-Clause. Not affiliated with Mozilla or Google.
