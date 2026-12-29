@@ -6,6 +6,8 @@ use std::env;
 use std::fs;
 use std::process::ExitCode;
 
+mod gui;
+
 pub const MAX_INPUT: usize = 2_000_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -206,6 +208,23 @@ impl Url {
         let mut s = format!("{}://{}", self.scheme, self.host);
         if let Some(p) = self.port { s.push_str(&format!(":{p}")); }
         s
+    }
+
+    /// Strip known tracking parameters and report what was removed.
+    pub fn strip_tracking(&self) -> (Url, Vec<String>) {
+        let mut removed = Vec::new();
+        let mut u = self.clone();
+        if let Some(q) = &self.query {
+            let kept: Vec<&str> = q.split('&').filter(|kv| {
+                let key = kv.split('=').next().unwrap_or("").to_ascii_lowercase();
+                let track = key.starts_with("utm_")
+                    || matches!(key.as_str(), "fbclid" | "gclid" | "msclkid" | "mc_cid" | "igshid");
+                if track { removed.push(key); }
+                !track
+            }).collect();
+            u.query = if kept.is_empty() { None } else { Some(kept.join("&")) };
+        }
+        (u, removed)
     }
     /// Chromium-style innovation: site isolation key. Cross-site
     /// navigations get a different renderer process bucket, so a
@@ -473,7 +492,19 @@ fn browse(raw: &str) -> Result<(), String> {
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let cmd = args.first().map(|s| s.as_str()).unwrap_or("");
+    let gui_cfg = gui::Config {
+        name: "Chromium Core — متصفح كروميوم النواة",
+        id: "chromium-core-rust",
+        tracking_protection: false,
+        site_isolation: true,
+        version: "0.3.0",
+    };
     match cmd {
+        "" => return gui::run(gui_cfg, None),
+        "gui" => return gui::run(gui_cfg, args.get(1).cloned()),
+        c if c.starts_with("http://") || c.starts_with("https://") || c.contains('.') && !c.contains('/') => {
+            return gui::run(gui_cfg, Some(args[0].clone()));
+        }
         "url" if args.len() == 2 => match parse_url(&args[1]) {
             Ok(u) => {
                 println!("ok: {}", u.serialize());
@@ -519,7 +550,7 @@ fn main() -> ExitCode {
             Err(e) => { eprintln!("js error: {e}"); ExitCode::FAILURE }
         },
         _ => {
-            eprintln!("chromium-core-rust 0.2.0 (seed, not a full browser)");
+            eprintln!("chromium-core-rust 0.3.0 (graphical browser; no args = GUI)");
             eprintln!("usage: chromium-core-rust browse <url> | js <expr> | url <url> | render <file.html> | links <file.html> <base-url>");
             ExitCode::FAILURE
         }
